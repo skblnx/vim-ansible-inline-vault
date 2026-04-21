@@ -11,15 +11,40 @@ if exists('g:autoloaded_ansible_vault')
 endif
 let g:autoloaded_ansible_vault = 1
 
+" Find nearest ansible.cfg and return vault_password_file
+function! s:getVaultPasswordFromCfg()
+	let l:cfg = findfile('ansible.cfg', '.;')
+	if empty(l:cfg)
+		return ''
+	endif
+	for l:line in readfile(l:cfg)
+		if l:line =~? '^\s*vault_password_file\s*='
+			let l:path = matchstr(l:line, '=\s*\zs.*')
+			if empty(l:path)
+				continue
+			endif
+			let l:resolved = fnamemodify(l:cfg, ':h') . '/' . l:path
+			return fnamemodify(l:resolved, ':p')
+		endif
+	endfor
+	return ''
+endfunction
+
 " Check if the password file can be found
 function! s:checkPasswordFile()
-	" if g:ansible_vault_password_file is already defined, it's value have
-	" precedence
 	if !exists('g:ansible_vault_password_file')
 		let g:ansible_vault_password_file = ''
 	endif
 
-	" or we use ANSIBLE_VAULT_PASSWORD_FILE
+	" Try to auto-detect from ansible.cfg
+	if g:ansible_vault_password_file == ''
+		let cfg_pwfile = s:getVaultPasswordFromCfg()
+		if filereadable(cfg_pwfile)
+			let g:ansible_vault_password_file = cfg_pwfile
+		endif
+	endif
+
+	" Or fall back to env or default
 	if g:ansible_vault_password_file == ''
 		let pwfile = expand(get(environ(), 'ANSIBLE_VAULT_PASSWORD_FILE', '~/.vault_password'))
 		let g:ansible_vault_password_file = pwfile
@@ -32,7 +57,7 @@ function! s:checkPasswordFile()
 	return 1
 endfunction
 
-" Check if ansible-vault can be found and executed
+" Check if ansible-vault executable exists
 function! s:checkAnsibleVault()
 	if !executable('ansible-vault')
 		echomsg 'ansible-vault not found or not executable'
@@ -46,7 +71,7 @@ function! s:unquote(string)
 	if exists('g:ansible_vault_no_unquote') && g:ansible_vault_no_unquote
 		return a:string
 	endif
-	return trim(a:string, '	 "''')
+	return trim(a:string, "\t \"'")
 endfunction
 
 " Replace a substring without regex
@@ -56,6 +81,7 @@ function! s:replace(str, match, sub)
 	return substitute(a:str, pat, sub, '')
 endfunction
 
+" Get value on current line
 function! s:getValue()
 	let pos = line('.')
 	let line = getline(pos)
@@ -63,25 +89,26 @@ function! s:getValue()
 	return [pos, line, value]
 endfunction
 
+" Get multiline value (for decrypted, not for encypt currently)
 function! s:getMultilineValue(start_pos)
 	let lines = []
 	let end_pos = a:start_pos
 	let bottom_line = line('$')
 	let indent = indent(a:start_pos)
-	while indent(end_pos) == indent && end_pos <= bottom_line
-		let lines = lines + [trim(getline(end_pos))]
-		let end_pos = end_pos + 1
+	while end_pos <= bottom_line && indent(end_pos) == indent
+		let lines += [trim(getline(end_pos))]
+		let end_pos += 1
 	endwhile
-	return [a:start_pos, end_pos - 1, join(lines, '')]
+	return [a:start_pos, end_pos - 1, join(lines, "\n")]
 endfunction
 
-" Encrypt the value by calling ansible-vault
+" Encrypt a value using ansible-vault
 function! s:encrypt(value)
 	let value = s:unquote(a:value)
 	return system('ansible-vault encrypt_string', value)
 endfunction
 
-" Decrypt the value by calling ansible-vault
+" Decrypt a value using ansible-vault
 function! s:decrypt(value)
 	let result = system('ansible-vault decrypt', a:value)
 	if match(result, '^ERROR! ') != -1
@@ -91,6 +118,7 @@ function! s:decrypt(value)
 	return result
 endfunction
 
+" Encrypt current line value
 function! AnsibleVault#Vault() abort
 	if !s:checkPasswordFile() || !s:checkAnsibleVault()
 		return
@@ -104,17 +132,18 @@ function! AnsibleVault#Vault() abort
 		return
 	endif
 	if match(value, '\v^\s+\|\s*$') != -1
-		" TODO: implement multiline
 		echomsg 'Multiline not supported'
 		return
 	endif
-	" replace the value by the encrypted one
+
+	let l:view = winsaveview()
 	let new_line = s:replace(line, value, s:encrypt(value))
-	call append(pos, split(new_line, '\n'))
-	" remove the current line, as we appended the encrypted line
+	call append(pos, split(new_line, "\n"))
 	normal! dd
+	call winrestview(l:view)
 endfunction
 
+" Decrypt current line or multiline vault value
 function! AnsibleVault#Unvault() abort
 	if !s:checkPasswordFile() || !s:checkAnsibleVault()
 		return
@@ -127,14 +156,18 @@ function! AnsibleVault#Unvault() abort
 	if match(value, '!vault') == -1
 		return
 	endif
+
 	let [value_begin, value_end, encrypted_value] = s:getMultilineValue(pos+1)
-	" replace the value by the unencrypted one
 	let decrypted_value = s:decrypt(encrypted_value)
 	if decrypted_value != -1
-		let new_line = s:replace(line, value, decrypted_value)
-		call setline(pos, new_line)
-		" remove extra encrypted lines
-		silent execute value_begin.",".value_end."d"
+		let l:view = winsaveview()
+		let new_lines = split(s:replace(line, value, decrypted_value), "\n")
+		call setline(pos, new_lines)
+		" delete entire encrypted block
+		if value_end >= value_begin
+			silent execute value_begin.",".value_end."d"
+		endif
+		call winrestview(l:view)
 	endif
 endfunction
 
@@ -145,3 +178,4 @@ function! AnsibleVault#Init()
 		command! -buffer AnsibleUnvault call AnsibleVault#Unvault()
 	endif
 endfunction
+
