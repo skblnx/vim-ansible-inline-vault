@@ -11,7 +11,7 @@ file
 
 With vundle, just insert the line below in your vimrc file:
 
-        Plugin 'arouene/vim-ansible-vault'
+        Plugin 'skblnx/vim-ansible-vault-inline'
 
 Then use the command `:PluginInstall`
 
@@ -19,7 +19,7 @@ Then use the command `:PluginInstall`
 
 With vim-plug, use that syntax in your vimrc file:
 
-        Plug 'arouene/vim-ansible-vault', { 'for': ['yaml', 'yaml.ansible'] }
+        Plug 'skblnx/vim-ansible-vault-inline', { 'for': ['yaml', 'yaml.ansible'] }
 
 And then use the command `:PlugInstall`
 
@@ -57,10 +57,6 @@ Using the variable `g:ansible_vault_password_file` enables you to change it
 from within vim, using keybinding or autogroup to switch between multiple
 password files.
 
-Password files are in plaintext, I have plans to add a support to use commands
-to retrieve a password (eg. using pass or gopass), let me know if you are
-interested.
-
 In the yaml file, place the cursor on a `key: value` yaml pair then execute
 the command `:AnsibleVault`. The encrypted value will replace the unencrypted
 value.
@@ -85,3 +81,14 @@ same reason the key must not contains the ':' character, even if the Yaml
 specifications allows it.
 
 For now, there is no support for **vault-id**.
+
+## ORIGIN
+
+This project is a fork of: [aroune/vim-ansible-vault](https://github.com/arouene/vim-ansible-vault)\
+Original copyright and license are preserved under the Apache 2.0 License.
+
+This fork ([skblnx/vim-ansible-vault-inline](https://github.com/skblnx/vim-ansible-vault-inline))
+is maintained by:\
+Sebastian Kulich \<sebastian-github@kulich.dev\>
+
+Contributions and issues are welcome.
