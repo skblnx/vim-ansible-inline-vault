@@ -1,6 +1,10 @@
-" ansible-vault.vim - ansible-vault wrapper to encrypt/decrypt yaml values
-" Maintainer:       Aurélien Rouëné <aurelien.github.arouene@rouene.fr>
-" Version:          1.0
+" ansible-vault-inline.vim - ansible-vault wrapper to encrypt/decrypt yaml values
+" Version:		   1.4
+" Original author: Aurélien Rouëné <aurelien.github.arouene@rouene.fr>
+" Maintainer:      Sebastian Kulich <sebastian-github@kulich.dev>
+"
+" This project is a fork based on arouene/vim-ansible-vault
+" Modifications and continued development in skblnx/vim-ansible-vault-inline
 
 if exists('g:autoloaded_ansible_vault')
 	finish
